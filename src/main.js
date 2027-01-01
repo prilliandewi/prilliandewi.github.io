@@ -5,20 +5,55 @@ import { petalVert, petalFrag, skyFrag, fallVert, fallFrag } from './shaders.js'
 const P = window.PESAN, $ = s => document.querySelector(s), body = document.body;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const q = new URLSearchParams(location.search), test = q.has('t');           // ?t=0..1 freezes a moment, for pictures only
-const LINES = P.baris.slice(0, 8), N = LINES.length, EXTRA = 6, F = N + EXTRA;
-const HOLD = 11500, FIRST = 9500;
+const LINES = P.baris.slice(0, 8).map(b => typeof b === 'string' ? { teks: b } : b), N = LINES.length, EXTRA = 6, F = N + EXTRA;
+const hold = l => l.foto ? 15000 : Math.max(5500, 4000 + l.teks.length * 75);   // time to read, and longer where there is a photo
 
 /* ---------- words ---------- */
-$('#untuk').textContent = P.untuk; $('#ajakan').textContent = P.ajakan; $('#buka').setAttribute('aria-label', `${P.ajakan}: buka surat untuk ${P.untuk}`);
-$('#penutup').textContent = P.penutup; $('#dari').textContent = P.dari; document.title = `Untuk ${P.untuk}`;
-$('#surat').innerHTML = ''; for (const l of LINES) { const p = document.createElement('p'); p.textContent = l; $('#surat').append(p); }
+$('#sapaan').textContent = P.sapaan; $('#ajakan').textContent = P.ajakan; $('#buka').setAttribute('aria-label', P.ajakan);
+$('#penutup').textContent = P.penutup; document.title = P.judul;
+$('#surat').innerHTML = ''; for (const l of LINES) { const p = document.createElement('p'); p.textContent = l.teks; $('#surat').append(p); if (l.foto) { const g = new Image(l.foto[1], l.foto[2]); g.src = l.foto[0]; g.alt = l.ket; $('#surat').append(g); } }
 const slot = $('#kalimat');
 function say(text) {                                                         // the old line leaves upwards, the new one comes from below
   const old = slot.querySelector('.kini'); if (old) { old.classList.remove('kini'); old.classList.add('pergi'); setTimeout(() => old.remove(), 900); }
   if (!text) return;
-  const p = document.createElement('p'); p.className = 'kini';
+  const p = document.createElement('p'); p.className = text.length > 48 ? 'kini panjang' : 'kini';
   text.split(' ').forEach((w, i) => { const o = document.createElement('span'), n = document.createElement('span'); o.className = 'k'; n.textContent = w; n.style.animationDelay = `${(old ? 380 : 760) + i * 55}ms`; o.append(n); p.append(o, ' '); });
   slot.append(p);
+}
+
+/* ---------- photos: each one comes down like a petal, the wind takes it, and at the end all of them come back ---------- */
+const PH = LINES.flatMap((l, i) => l.foto ? [{ i, ar: 1.055 * l.foto[1] / (l.foto[2] + .055 * l.foto[1]), ket: l.ket, src: l.foto[0], mode: 'luar' }] : []);
+let big = null;
+PH.forEach((f, j) => {
+  const el = f.el = document.createElement('button'), a = document.createElement('span'), g = new Image(); el.type = 'button'; el.className = 'foto'; el.setAttribute('aria-label', `Perbesar foto: ${f.ket}`); a.className = 'ayun'; a.style.animationDelay = `${-j * 2.3}s`; g.alt = ''; g.src = f.src; g.draggable = false; a.append(g); el.append(a); $('#foto').append(el);
+  el.addEventListener('click', () => { if (big === f) return shut(); big = f; clearTimeout(timer); arrange(); });
+});
+function shut() { const story = !done; big = null; if (story) next(); else arrange(); }                  // in the story a second touch goes on; at the end it puts the photo back
+const textTop = () => { const p = slot.querySelector('.kini'), r = slot.getBoundingClientRect(); return p ? r.bottom - p.offsetHeight : r.top; };
+const beside = () => innerWidth >= 1000 || (innerHeight <= 520 && innerWidth > innerHeight);              // the song sits at the right instead of under the words
+const has = i => PH.some(f => f.i === i);
+function row() {                                                                                          // the closing row, right above the last words
+  const r = $('#akhir').getBoundingClientRect(), W = innerWidth, H = innerHeight, gap = Math.min(20, W * .03), room = Math.min(beside() ? r.width : W - 36, 640), h = Math.min(H * (beside() ? .27 : .235), r.top * .46, (room - gap * (PH.length - 1)) / PH.reduce((s, f) => s + f.ar, 0));
+  return { h, gap, cx: r.left + r.width / 2, top: r.top - h * 1.06 - Math.max(20, H * .026) };
+}
+function arrange(still) {
+  if (!PH.length) return; const W = innerWidth, H = innerHeight, side = beside(), song = side ? H : $('#lagu').offsetTop, right = side ? W - 404 : W, R = row(); let x = R.cx - (PH.reduce((s, f) => s + f.ar * R.h, 0) + R.gap * (PH.length - 1)) / 2;
+  PH.forEach((f, j) => {
+    const h = f.h = Math.min(song - 36, H - 48, ((side ? right : W) - 36) / f.ar), w = h * f.ar, was = f.mode; f.mode = big === f ? 'besar' : done ? 'deret' : step === f.i ? 'dekat' : 'luar';
+    let t; const mid = j - (PH.length - 1) / 2;
+    if (f.mode === 'besar') t = [Math.min(W / 2, right - w / 2 - 8), song / 2, 0, 1];
+    else if (f.mode === 'deret') { const rw = f.ar * R.h; t = [x + rw / 2, R.top + R.h / 2 + Math.abs(mid) * R.h * .05, mid * 4, R.h / h]; }
+    else if (f.mode === 'dekat') { const top = textTop(), hh = Math.min(top - 34, h, (side ? W * .36 : W - 44) / f.ar), ww = hh * f.ar; t = [side ? Math.min(W * .63, right - ww / 2 - 12) : ww > W * .74 ? W / 2 : 20 + ww / 2, 18 + hh / 2 + (top - 34 - hh) / 2, j % 2 ? 1.6 : -1.8, hh / h]; }
+    else t = [-w, H * .3, -26, .6];
+    x += f.ar * R.h + R.gap;
+    const T = (a, b, rx, ry, rz, s) => `perspective(1200px) translate3d(${a.toFixed(1)}px,${b.toFixed(1)}px,0) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s.toFixed(4)})`, e = f.el, sit = T(t[0], t[1], 0, f.mode === 'luar' ? 50 : 0, t[2], t[3]);
+    e.style.width = `${w}px`; e.style.height = `${h}px`; e.style.margin = `${-h / 2}px 0 0 ${-w / 2}px`;
+    if (f.fly && (was !== f.mode || still)) { if (!still) { f.fly.commitStyles(); e.getBoundingClientRect(); } f.fly.cancel(); f.fly = null; }
+    e.classList.toggle('ada', f.mode !== 'luar'); e.classList.toggle('besar', f.mode === 'besar'); e.classList.toggle('diam', !!still || calm || (was === 'luar' && f.mode !== 'luar')); e.style.transform = sit;
+    if (was === 'luar' && f.mode !== 'luar' && !still && !calm) { const s = t[3], d = Math.min(W * .16, 150), up = -h * s * .75, go = t[1] - up;
+      f.fly = e.animate([{ transform: T(t[0] + d * 1.1, up, 48, -34, t[2] + 20, s), easing: 'cubic-bezier(.45,0,.55,1)' }, { offset: .34, transform: T(t[0] - d * .75, up + go * .42, -22, 26, t[2] - 13, s), easing: 'cubic-bezier(.45,0,.55,1)' }, { offset: .68, transform: T(t[0] + d * .28, up + go * .84, 14, -12, t[2] + 6, s), easing: 'cubic-bezier(.4,0,.3,1)' }, { transform: sit }], { duration: 3000, delay: done ? 500 + j * 320 : 350, fill: 'backwards' }); f.fly.onfinish = () => { f.fly = null; }; }
+  });
+  body.classList.toggle('lihatfoto', !!big);
 }
 
 /* ---------- song: Laufey's own upload, in YouTube's own player ---------- */
@@ -36,27 +71,26 @@ let gl; try { gl = new WebGLRenderer({ canvas: $('#gambar'), antialias: true, po
 let step = -1, dawn = 0, dawnT = 0, fall = 0, fallT = 0, timer, done = false;
 
 function open(i) {
-  step = i; clearTimeout(timer); say(LINES[i]); bloomT[i] = 1; dawnT = .55 * i / N; fallT = .10 + .25 * i / N; aim(i);
-  timer = setTimeout(next, i === 0 ? FIRST : HOLD);
+  step = i; big = null; clearTimeout(timer); say(LINES[i].teks); arrange(); bloomT[i] = 1; dawnT = .55 * i / N; fallT = .10 + .25 * i / N; aim(i);
+  timer = setTimeout(next, hold(LINES[i]));
 }
 function next() { if (done) return; if (step + 1 < N) open(step + 1); else finish(); }
-function finish() { done = true; clearTimeout(timer); say(''); for (let i = 0; i < F; i++) bloomT[i] = 1; dawnT = 1; fallT = 1; body.classList.add('selesai'); aim(-1); }
+function finish() { done = true; big = null; clearTimeout(timer); say(''); for (let i = 0; i < F; i++) bloomT[i] = 1; dawnT = 1; fallT = 1; body.classList.add('selesai'); arrange(); aim(-1); }
 function start() { if (step >= 0) return; body.classList.add('mulai'); play(); $('#buka').blur(); open(0); }
-function again() { clearTimeout(timer); clearTimeout(watch); want = false; if (ready) { player.pauseVideo(); player.seekTo(0, true); } done = false; step = -1; body.classList.remove('selesai', 'mulai', 'bantu'); $('#akhir').classList.remove('lihat'); bloomT.fill(0); dawnT = fallT = 0; say(''); aim(0); }
+function again() { clearTimeout(timer); clearTimeout(watch); want = false; if (ready) { player.pauseVideo(); player.seekTo(0, true); } done = false; step = -1; body.classList.remove('selesai', 'mulai', 'bantu'); $('#akhir').classList.remove('lihat'); bloomT.fill(0); dawnT = fallT = 0; big = null; say(''); arrange(); aim(0); }
 
 const bloom = new Float32Array(16), bloomT = new Float32Array(16);
-let aim = () => {}, nodes = [];
+let aim = () => {}, pick = () => {}, nodes = [];
 if (gl) picture();
 $('#buka').addEventListener('click', start); $('#ulang').addEventListener('click', e => { e.stopPropagation(); again(); });
 let last = 0;
-addEventListener('click', e => { if (step < 0 || e.target.closest('button,a,#lagu')) return; const t = performance.now(); if (t - last < 900) return; last = t; if (!done) next(); else pick(e.clientX, e.clientY); });
-addEventListener('keydown', e => { if (e.target.closest?.('button,a')) return; if (step >= 0 && !done && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter')) { e.preventDefault(); next(); } });
+addEventListener('click', e => { if (step < 0 || e.target.closest('button,a,#lagu')) return; const t = performance.now(); if (t - last < 900) return; last = t; if (big) shut(); else if (!done) next(); else pick(e.clientX, e.clientY); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && big) { shut(); return; } if (e.target.closest?.('button,a')) return; if (step >= 0 && !done && (e.key === ' ' || e.key === 'ArrowRight' || e.key === 'Enter')) { e.preventDefault(); next(); } });
 if (!gl) $('#buka').addEventListener('click', () => { clearTimeout(timer); say(''); finish(); });
-let pick = () => {};
 
 function picture() {
   gl.setClearColor(0x0a1430); gl.outputColorSpace = SRGBColorSpace; gl.autoClear = false;
-  const scene = new Scene(), cam = new PerspectiveCamera(30, 1, .1, 80), T = { value: 0 }, DW = { value: 0 };
+  const scene = new Scene(), cam = new PerspectiveCamera(30, 1, .1, 240), T = { value: 0 }, DW = { value: 0 };
   const L = { uKey: { value: new Vector3(-.55, .62, .62).normalize() }, uRim: { value: new Vector3(.75, -.05, -.55).normalize() }, uKeyC: { value: new Vector3() }, uRimC: { value: new Vector3() }, uAmb: { value: new Vector3() } };
   const rnd = (s => () => (s = Math.imul(s ^ s >>> 15, 2246822519) + 0x6D2B79F5 | 0, ((s ^ s >>> 13) >>> 0) / 4294967296))(20261229);
 
@@ -118,22 +152,22 @@ function picture() {
 
   const mist = new Vector2(.2, .34), at = new Vector3(0, 0, 0), pos = new Vector3(0, 0, 9), atT = new Vector3(), posT = new Vector3(); let aimed = 0, asp = 1, first = true;
   aim = i => { aimed = i;
-    const portrait = tall, tan = Math.tan(cam.fov * Math.PI / 360), H = innerHeight, r = (i < 0 ? $('#akhir') : step < 0 ? $('#depan') : slot).getBoundingClientRect(), top = Math.min(.80, Math.max(.30, (step < 0 && i >= 0 ? H - (parseFloat(getComputedStyle($('#depan')).bottom) + $('#depan').offsetHeight) : r.top) / H)); mist.set(1 - top - .005, 1 - top + (portrait ? .13 : .15));
+    const portrait = tall, tan = Math.tan(cam.fov * Math.PI / 360), H = innerHeight, r = (i < 0 ? $('#akhir') : step < 0 ? $('#depan') : slot).getBoundingClientRect(), pic = i >= 0 && step >= 0 && has(i), top = Math.min(.80, Math.max(.30, (step < 0 && i >= 0 ? H - (parseFloat(getComputedStyle($('#depan')).bottom) + $('#depan').offsetHeight) : i < 0 ? r.top : textTop()) / H)); mist.set(1 - top - .005, 1 - top + (portrait ? .13 : .15));
     if (i < 0) { // the whole branch, above the closing words
-      const free = top + .01, w = box.x1 - box.x0, h = box.y1 - box.y0, d = Math.max(w / (2 * tan * asp) / .95, h / (2 * tan) / (free * .93)), vis = 2 * tan * d;
+      const free = PH.length ? Math.max(portrait ? .37 : .2, row().top / H + (portrait ? .07 : .03)) : top + .01, w = box.x1 - box.x0, h = box.y1 - box.y0, d = Math.max(w / (2 * tan * asp) / .95, h / (2 * tan) / (free * .93)), vis = 2 * tan * d;
       atT.set((box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2 - vis * (.5 - free / 2 - .015), 0); posT.set(atT.x, atT.y + .3, d);
-    } else { const o = nodes[i], c = A.copy(o.p).addScaledVector(o.d, .95), d = portrait ? Math.max(3.3 / (2 * tan * asp), 2.9 / (2 * tan * top)) : 2.95 / (2 * tan * top), vis = 2 * tan * d, cy = top * .44;
-      atT.set(c.x, c.y - vis * (.5 - cy), c.z); posT.set(c.x + o.d.x * 1.1 + (i % 2 ? .5 : -.5), atT.y + .75, c.z + d); }
+    } else { const o = nodes[i], c = A.copy(o.p).addScaledVector(o.d, .95), d = portrait ? Math.max(3.3 / (2 * tan * asp), 2.9 / (2 * tan * top)) : 2.95 / (2 * tan * top), vis = 2 * tan * d, cy = top * (pic ? (portrait ? .34 : .46) : .44), sx = pic ? vis * asp * (portrait ? .27 : -.20) : 0;
+      atT.set(c.x - sx, c.y - vis * (.5 - cy), c.z); posT.set(c.x - sx + o.d.x * 1.1 + (i % 2 ? .5 : -.5), atT.y + .75, c.z + d); }
     if (first || calm || test) { S.uMist.value.copy(mist); at.copy(atT); pos.copy(posT); first = false; } };
 
   function size() { const w = innerWidth, h = innerHeight; asp = w / h; gl.setPixelRatio(Math.min(devicePixelRatio || 1, w * h > 1.6e6 ? 1.5 : 2)); gl.setSize(w, h, false); cam.aspect = asp; cam.updateProjectionMatrix(); S.uAspect.value = asp; S.uPx.value = 1 / h; const port = asp < .95; S.uMoon.value.set(port ? -asp * .32 : -asp * .37, port ? .42 : .35);
-    if (port !== tall) { tall = port; grow(port); first = true; } aim(done ? -1 : Math.max(0, step)); }
-  addEventListener('resize', size); size(); document.fonts?.ready.then(() => aim(done ? -1 : Math.max(0, step)));
+    if (port !== tall) { tall = port; grow(port); first = true; } arrange(true); aim(done ? -1 : Math.max(0, step)); }
+  addEventListener('resize', size); size(); document.fonts?.ready.then(() => { arrange(true); aim(done ? -1 : Math.max(0, step)); });
 
-  pick = (x, y) => { let best = -1, bd = 90; for (let i = 0; i < N; i++) { A.copy(nodes[i].p).addScaledVector(nodes[i].d, .9).project(cam); const d = Math.hypot((A.x + 1) / 2 * innerWidth - x, (1 - A.y) / 2 * innerHeight - y); if (d < bd) { bd = d; best = i; } } $('#akhir').classList.toggle('lihat', best >= 0); say(best >= 0 ? LINES[best] : ''); };
+  pick = (x, y) => { let best = -1, bd = 90; for (let i = 0; i < N; i++) { A.copy(nodes[i].p).addScaledVector(nodes[i].d, .9).project(cam); const d = Math.hypot((A.x + 1) / 2 * innerWidth - x, (1 - A.y) / 2 * innerHeight - y); if (d < bd) { bd = d; best = i; } } $('#akhir').classList.toggle('lihat', best >= 0); say(best >= 0 ? LINES[best].teks : ''); };
   let hover = 0; $('#buka').addEventListener('pointerenter', () => hover = 1); $('#buka').addEventListener('pointerleave', () => hover = 0);
 
-  if (test) { const f = +q.get('t'); body.classList.add('mulai'); if (f >= 1) { step = N - 1; bloomT.fill(1); bloom.fill(1); done = true; dawn = dawnT = 1; fall = fallT = 1; body.classList.add('selesai'); aim(-1); } else if (f <= 0) { body.classList.remove('mulai'); aim(0); } else { const i = Math.min(N - 1, Math.floor(f * N)); step = i; for (let k = 0; k <= i; k++) bloom[k] = bloomT[k] = 1; if (q.has('o')) bloom[i] = bloomT[i] = +q.get('o'); dawn = dawnT = .55 * i / N; fall = fallT = .2; say(LINES[i]); aim(i); } }
+  if (test) { const f = +q.get('t'); body.classList.add('mulai'); if (f >= 1) { step = N - 1; bloomT.fill(1); bloom.fill(1); done = true; dawn = dawnT = 1; fall = fallT = 1; body.classList.add('selesai'); arrange(true); aim(-1); } else if (f <= 0) { body.classList.remove('mulai'); aim(0); } else { const i = Math.min(N - 1, Math.floor(f * N)); step = i; for (let k = 0; k <= i; k++) bloom[k] = bloomT[k] = 1; if (q.has('o')) bloom[i] = bloomT[i] = +q.get('o'); dawn = dawnT = .55 * i / N; fall = fallT = .2; say(LINES[i].teks); arrange(true); aim(i); } }
   let prev = performance.now(), run = 0; const night = { k: [.98, 1.02, 1.16], r: [.52, .34, .52], a: [.200, .225, .345] }, morn = { k: [1.18, 1.03, 1.0], r: [1.05, .52, .40], a: [.330, .300, .385] }, mix = (v, a, b, t) => v.set(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t);
   const c1 = new Color();
   function frame(now) {

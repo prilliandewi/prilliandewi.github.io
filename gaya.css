@@ -8,8 +8,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 :focus-visible{outline:2px solid #ffd9e2;outline-offset:6px;border-radius:6px}
 
 #depan{position:fixed;left:0;right:0;bottom:calc(var(--bawah) + 3vh);text-align:center;transition:transform .9s cubic-bezier(.6,0,.8,.3),visibility 0s .9s}
-#depan .kecil{font-style:italic;font-size:22px;color:var(--redup)}
-#depan h1{font-weight:400;font-size:clamp(44px,7vw,92px);line-height:1.08;text-wrap:balance}
+#depan h1{font-weight:400;font-size:clamp(34px,4.6vw,72px);line-height:1.12;text-wrap:balance;padding:0 var(--sisi)}
 #ajakan{margin-top:12px;font-style:italic;font-size:20px;color:var(--redup)}
 #buka{position:fixed;left:50%;top:8vh;width:min(76vw,460px);height:52vh;transform:translateX(-50%)}
 .mulai #depan{transform:translateY(120%);visibility:hidden}
@@ -17,6 +16,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 #kalimat{position:fixed;left:50%;bottom:calc(var(--bawah) + 5vh);width:min(860px,calc(100vw - 2*var(--sisi)));transform:translateX(-50%);display:grid;align-items:end;justify-items:center;min-height:2.6em;font-size:clamp(27px,3.1vw,44px);line-height:1.24;text-align:center;pointer-events:none}
 #kalimat p{grid-area:1/1;text-wrap:balance}
+#kalimat .panjang{font-size:clamp(21px,2.15vw,32px);line-height:1.26}
 .k{display:inline-block;overflow:hidden;padding:.12em .04em .22em;margin:-.12em -.04em -.22em;vertical-align:top}
 .k span{display:inline-block;transform:translateY(125%);animation:naik .95s cubic-bezier(.2,.8,.2,1) forwards}
 .pergi .k span{animation:pergi .5s cubic-bezier(.6,0,.9,.4) forwards!important;animation-delay:0s!important}
@@ -24,14 +24,24 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 @keyframes pergi{from{transform:none}to{transform:translateY(-125%)}}
 
 #akhir{position:fixed;left:0;right:0;bottom:calc(var(--bawah) + 1vh);text-align:center;visibility:hidden}
-#penutup{font-weight:400;font-size:clamp(36px,4.5vw,68px);line-height:1.1;text-wrap:balance;padding:0 var(--sisi)}
-#dari{margin-top:8px;font-style:italic;font-size:26px}
+#penutup{font-weight:400;font-size:clamp(22px,2.3vw,34px);line-height:1.24;text-wrap:balance;padding:0 var(--sisi)}
 #ulang{margin-top:4px;padding:12px 16px;font-style:italic;font-size:18px;color:#f0dfe8;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
 .selesai #akhir{visibility:visible}
 .selesai #akhir>*{animation:muncul 1.1s 1.6s cubic-bezier(.2,.8,.2,1) both}
-.selesai #akhir #dari{animation-delay:1.9s}.selesai #akhir #ulang{animation-delay:2.2s}
-.selesai #akhir.lihat{visibility:hidden}
+.selesai #akhir #ulang{animation-delay:2.2s}
+.selesai #akhir.lihat,.lihatfoto #akhir{visibility:hidden}
 @keyframes muncul{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+
+/* photos: paper prints. Place, size and fall come from main.js */
+#foto::before{content:"";position:fixed;inset:0;background:#0a1430;opacity:0;transition:opacity .6s;pointer-events:none}
+.lihatfoto #foto::before{opacity:.72}.lihatfoto #kalimat{visibility:hidden}
+.foto{position:fixed;left:0;top:0;padding:0;visibility:hidden;will-change:transform;transition:transform 1s cubic-bezier(.5,0,.85,.6),visibility 0s 1s}
+.foto.ada{visibility:visible;transition:transform .8s cubic-bezier(.3,.75,.2,1),visibility 0s}
+.foto.diam{transition:none}
+.foto.besar{z-index:2}
+.ayun{display:block;width:100%;height:100%;padding:2.6%;background:linear-gradient(100deg,#fffdfa,#f3ece8);border-radius:3px;box-shadow:0 2px 5px #050a1c80,0 22px 48px #050a1c99;animation:ayun 6.5s ease-in-out infinite alternate}
+.ayun img{display:block;width:100%;height:100%;object-fit:cover}
+@keyframes ayun{from{transform:rotate(-.8deg) translateY(-3px)}to{transform:rotate(.8deg) translateY(4px)}}
 
 /* YouTube asks for at least 200 x 200 px, always in view */
 #lagu{position:fixed;right:max(24px,env(safe-area-inset-right));bottom:calc(var(--bawah) + 4px);width:356px;transform:translateY(calc(100% + 60px));transition:transform 1.2s 1.1s cubic-bezier(.2,.8,.2,1)}
@@ -41,6 +51,8 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .bantu:not(.gagal) #bantu{display:block;position:absolute;left:50%;transform:translateX(-50%);bottom:calc(100% + 8px);padding:6px 16px;border-radius:99px;background:#1c2550;white-space:nowrap}
 .gagal #lagu iframe,.gagal #yt{display:none}.gagal #cadangan{display:block;padding:14px}
 
+#surat img{display:block;max-width:100%;height:auto;margin:0 auto 1.4em}
+.polos #foto{display:none}
 #surat{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 html:has(.polos.selesai),.polos.selesai{overflow:auto;height:auto}
 .polos.selesai main{display:flex;flex-direction:column}.polos.selesai #surat{order:1}.polos.selesai #akhir{position:static;order:2;padding-bottom:270px}
@@ -52,8 +64,8 @@ html:has(.polos.selesai),.polos.selesai{overflow:auto;height:auto}
 @media (max-width:999px){
   #lagu{right:auto;left:50%;transform:translate(-50%,calc(100% + 60px))}.mulai #lagu{transform:translate(-50%,0)}
   #lagu,#lagu iframe,#yt{width:min(356px,calc(100vw - 32px))}
-  #penutup{font-size:min(8.3vw,64px);white-space:nowrap}
   #kalimat{bottom:calc(var(--bawah) + var(--lagu-t) + 26px)}#akhir{bottom:calc(var(--bawah) + var(--lagu-t) + 14px)}
 }
-@media (max-height:520px) and (orientation:landscape){#lagu{left:auto;right:16px;transform:translateY(calc(100% + 60px))}.mulai #lagu{transform:none}#kalimat{bottom:18px;left:20px;transform:none;width:calc(100vw - 420px);font-size:22px}#akhir{left:20px;right:400px;bottom:10px}#penutup{font-size:30px}#depan{bottom:12px}#depan h1{font-size:40px}#ajakan{margin-top:4px}}
-@media (prefers-reduced-motion:reduce){.k span,.selesai #akhir>*{animation-duration:.01s!important;animation-delay:0s!important}#lagu,#depan{transition-duration:.01s;transition-delay:0s}}
+@media (max-width:999px) and (max-height:700px){#penutup{font-size:19px}}
+@media (max-height:520px) and (orientation:landscape){#lagu{left:auto;right:16px;transform:translateY(calc(100% + 60px))}.mulai #lagu{transform:none}#kalimat{bottom:18px;left:20px;transform:none;width:calc(100vw - 420px);font-size:22px}#akhir{left:20px;right:400px;bottom:10px}#kalimat .panjang{font-size:18px}#penutup{font-size:18px}#depan{bottom:12px}#depan h1{font-size:40px}#ajakan{margin-top:4px}}
+@media (prefers-reduced-motion:reduce){.k span,.selesai #akhir>*{animation-duration:.01s!important;animation-delay:0s!important}#lagu,#depan,.foto{transition-duration:.01s!important;transition-delay:0s!important}.ayun{animation:none}}
